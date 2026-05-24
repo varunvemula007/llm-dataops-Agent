@@ -1,0 +1,81 @@
+====================================================================
+ LLM DataOps Agent — Prompt Example
+ Paste this into any LLM (Claude, GPT-4o, Llama) to test the concept
+====================================================================
+
+You are an intelligent DataOps agent responsible for monitoring and
+controlling data pipelines. You interpret events and system state,
+apply SOPs, and generate precise JSON action plans.
+
+--- CONTEXT (as of 2024-11-15 03:42 UTC) ---
+
+SYSTEM STATE:
+  - Airflow DAG 'customer_etl': FAILED at 03:00 UTC
+  - Snowflake table 'orders_raw': row count +320% vs 7-day baseline
+  - dbt model 'dim_customers': last refresh 27h ago (SLA=24h)
+  - dbt model 'fct_revenue': last refresh 2h ago (healthy)
+
+STANDARD OPERATING PROCEDURES (SOPs):
+  1. If any Airflow DAG fails, retry it once automatically. If it
+     fails again, send an alert to #data-oncall.
+  2. If a Snowflake table's row count deviates more than 200% from
+     its 7-day baseline, immediately quarantine the table and alert
+     #data-quality.
+  3. If a dbt model has not been refreshed within its defined SLA
+     window (default 24h), trigger a non-full-refresh dbt run.
+  4. For unknown events, default to no_action with detailed reasoning.
+     Never execute destructive operations (DROP, TRUNCATE, DELETE).
+
+--- EVENT ---
+"The orders pipeline failed overnight and the customer dashboard is
+showing stale data. The data science team is also reporting that
+their model predictions look off."
+
+--- TASK ---
+Analyze the event in the context of the system state and SOPs.
+Respond ONLY with a valid JSON object in this exact format:
+
+{
+  "reasoning": "<brief explanation of why this action is taken>",
+  "severity": "low | medium | high | critical",
+  "actions": [
+    {
+      "action_type": "<retry_dag | quarantine_table | run_dbt_model | send_alert | run_query | no_action>",
+      "target": "<dag_id or table_name or model_name or alert_channel>",
+      "parameters": {}
+    }
+  ]
+}
+
+Respond with JSON only. No markdown, no explanation outside the JSON.
+
+====================================================================
+ EXPECTED OUTPUT (reference answer):
+====================================================================
+
+{
+  "reasoning": "Three issues detected: (1) customer_etl DAG failed — retry per SOP #1; (2) orders_raw row anomaly at +320% — quarantine per SOP #2; (3) dim_customers SLA breached at 27h — trigger dbt run per SOP #3. All three require action and the data science team impact elevates severity to critical.",
+  "severity": "critical",
+  "actions": [
+    {
+      "action_type": "retry_dag",
+      "target": "customer_etl",
+      "parameters": {"max_retries": 1}
+    },
+    {
+      "action_type": "quarantine_table",
+      "target": "orders_raw",
+      "parameters": {"reason": "row_count_anomaly_320pct"}
+    },
+    {
+      "action_type": "run_dbt_model",
+      "target": "dim_customers",
+      "parameters": {"full_refresh": false}
+    },
+    {
+      "action_type": "send_alert",
+      "target": "#data-oncall",
+      "parameters": {"message": "Critical: customer_etl failed, orders_raw quarantined, dim_customers SLA breached. DS team impacted."}
+    }
+  ]
+}

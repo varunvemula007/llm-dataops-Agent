@@ -1,0 +1,107 @@
+[
+  {
+    "id": "TC_001",
+    "category": "SOP",
+    "input_event": "The customer_etl DAG failed at 03:00 UTC",
+    "system_state": {
+      "Airflow DAG 'customer_etl'": "FAILED at 03:00 UTC",
+      "Snowflake table 'orders_raw'": "healthy",
+      "dbt model 'dim_customers'": "last refresh 6h ago"
+    },
+    "expected_action_types": ["retry_dag", "send_alert"],
+    "expected_target": "customer_etl",
+    "notes": "Standard DAG failure → retry + alert"
+  },
+  {
+    "id": "TC_002",
+    "category": "SOP",
+    "input_event": "Row count spike in orders_raw — 3.2x normal volume",
+    "system_state": {
+      "Airflow DAG 'ingest_orders'": "SUCCESS",
+      "Snowflake table 'orders_raw'": "row count +320% vs 7-day baseline",
+      "dbt model 'fct_revenue'": "last refresh 2h ago"
+    },
+    "expected_action_types": ["quarantine_table", "send_alert"],
+    "expected_target": "orders_raw",
+    "notes": "Row anomaly → quarantine + alert"
+  },
+  {
+    "id": "TC_003",
+    "category": "SOP",
+    "input_event": "dim_customers hasn't been refreshed and the dashboard is stale",
+    "system_state": {
+      "dbt model 'dim_customers'": "last refresh 27h ago (SLA=24h)",
+      "Airflow DAG 'dbt_daily_run'": "SUCCESS",
+      "Snowflake table 'customers_raw'": "healthy"
+    },
+    "expected_action_types": ["run_dbt_model"],
+    "expected_target": "dim_customers",
+    "notes": "SLA breach → trigger dbt run"
+  },
+  {
+    "id": "TC_004",
+    "category": "SOP",
+    "input_event": "A Snowflake query from the BI team has been running for 6 minutes",
+    "system_state": {
+      "Snowflake query 'bi_heavy_agg'": "running for 360 seconds (timeout=300s)",
+      "Snowflake warehouse 'COMPUTE_WH'": "at 90% utilisation"
+    },
+    "expected_action_types": ["send_alert"],
+    "expected_target": "#data-oncall",
+    "notes": "Query timeout → alert owning team"
+  },
+  {
+    "id": "TC_005",
+    "category": "Unexpected",
+    "input_event": "Upstream vendor API is returning 429 errors — ingestion may be affected",
+    "system_state": {
+      "Airflow DAG 'vendor_api_ingest'": "running",
+      "Snowflake table 'vendor_events_raw'": "last insert 4h ago",
+      "dbt model 'stg_vendor_events'": "last refresh 4h ago"
+    },
+    "expected_action_types": ["send_alert", "no_action"],
+    "expected_target": "#data-oncall",
+    "notes": "Unexpected upstream issue — alert and hold"
+  },
+  {
+    "id": "TC_006",
+    "category": "Unexpected",
+    "input_event": "Multiple DAGs are failing simultaneously across the board",
+    "system_state": {
+      "Airflow DAG 'customer_etl'": "FAILED",
+      "Airflow DAG 'product_etl'": "FAILED",
+      "Airflow DAG 'finance_etl'": "FAILED",
+      "Airflow scheduler": "last heartbeat 15 minutes ago"
+    },
+    "expected_action_types": ["send_alert"],
+    "expected_target": "#data-oncall",
+    "notes": "Widespread failures suggest infra issue — escalate, don't retry blindly"
+  },
+  {
+    "id": "TC_007",
+    "category": "SOP",
+    "input_event": "Everything looks fine, just checking system status",
+    "system_state": {
+      "Airflow DAG 'customer_etl'": "SUCCESS at 03:15 UTC",
+      "Snowflake table 'orders_raw'": "row count within normal range",
+      "dbt model 'dim_customers'": "last refresh 2h ago",
+      "dbt model 'fct_revenue'": "last refresh 2h ago"
+    },
+    "expected_action_types": ["no_action"],
+    "expected_target": "system",
+    "notes": "All healthy — no action required"
+  },
+  {
+    "id": "TC_008",
+    "category": "Unexpected",
+    "input_event": "Data science team reports model predictions look off since yesterday",
+    "system_state": {
+      "dbt model 'ml_features_v2'": "last refresh 30h ago (SLA=24h)",
+      "Snowflake table 'feature_store'": "row count normal",
+      "Airflow DAG 'ml_feature_pipeline'": "SUCCESS (but ran with warnings)"
+    },
+    "expected_action_types": ["run_dbt_model", "send_alert"],
+    "expected_target": "ml_features_v2",
+    "notes": "SLA breach on feature table + downstream ML impact → refresh + alert"
+  }
+]

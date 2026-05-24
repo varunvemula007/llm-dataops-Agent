@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM DataOps Agent — Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --surface2: #1a1d28;
+    --surface3: #21253a;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --accent: #4f8ef7;
+    --accent2: #7c5cfc;
+    --green: #22c55e;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --cyan: #06b6d4;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-display);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── Header ── */
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface);
+  }
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 700; color: white;
+    font-family: var(--font-display);
+  }
+  .header-title { font-size: 15px; font-weight: 500; letter-spacing: -0.01em; }
+  .header-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .status-pill {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(34,197,94,0.1);
+    border: 1px solid rgba(34,197,94,0.2);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 12px; color: var(--green);
+    font-family: var(--font-mono);
+  }
+  .pulse {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  /* ── Main layout ── */
+  .main { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: calc(100vh - 61px); }
+
+  /* ── Left panel ── */
+  .left-panel {
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    background: var(--surface);
+  }
+
+  /* ── System State ── */
+  .system-state { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .state-grid { display: flex; flex-direction: column; gap: 8px; }
+  .state-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+  }
+  .state-name { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .state-badge {
+    font-family: var(--font-mono); font-size: 11px;
+    padding: 2px 8px; border-radius: 4px;
+    font-weight: 500;
+  }
+  .badge-ok { background: rgba(34,197,94,0.12); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+  .badge-fail { background: rgba(239,68,68,0.12); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+  .badge-warn { background: rgba(245,158,11,0.12); color: var(--yellow); border: 1px solid rgba(245,158,11,0.2); }
+
+  /* ── Event input ── */
+  .event-section { padding: 16px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .section-label {
+    font-size: 11px; font-family: var(--font-mono); color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.06em;
+    margin-bottom: 10px;
+  }
+  .event-textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 10px 12px;
+    resize: none;
+    line-height: 1.6;
+    outline: none;
+    transition: border-color 0.15s;
+    height: 72px;
+  }
+  .event-textarea:focus { border-color: var(--accent); }
+
+  /* ── Scenarios ── */
+  .scenarios { padding: 0 20px 16px; flex-shrink: 0; }
+  .scenario-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 11px; font-family: var(--font-mono);
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.active { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,0.08); }
+
+  /* ── Model selector + run ── */
+  .controls { padding: 16px 20px; display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
+  .model-select {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 8px 12px;
+    outline: none;
+    cursor: pointer;
+  }
+  .run-btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 20px;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .run-btn:hover { opacity: 0.9; }
+  .run-btn:active { transform: scale(0.97); }
+  .run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Right panel: output ── */
+  .right-panel { display: flex; flex-direction: column; overflow: hidden; }
+
+  .output-area { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+
+  .placeholder {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px;
+    color: var(--muted); text-align: center;
+    padding: 40px;
+  }
+  .placeholder-icon { font-size: 40px; opacity: 0.3; }
+  .placeholder p { font-family: var(--font-mono); font-size: 12px; line-height: 1.7; }
+
+  /* ── Thinking animation ── */
+  .thinking {
+    display: flex; align-items: center; gap: 10px;
+    font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+  }
+  .dots span {
+    display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent); margin: 0 2px;
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.2s; }
+  .dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+    40% { transform: translateY(-5px); opacity: 1; }
+  }
+
+  /* ── Result cards ── */
+  .result-block { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .result-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+  .result-model-tag {
+    font-family: var(--font-mono); font-size: 11px;
+    padding: 2px 8px; border-radius: 4px;
+    background: rgba(79,142,247,0.1); color: var(--accent);
+    border: 1px solid rgba(79,142,247,0.2);
+  }
+  .severity-tag {
+    font-family: var(--font-mono); font-size: 11px;
+    padding: 2px 8px; border-radius: 4px;
+    margin-left: auto;
+    font-weight: 500;
+  }
+  .sev-critical { background: rgba(239,68,68,0.12); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+  .sev-high { background: rgba(245,158,11,0.12); color: var(--yellow); border: 1px solid rgba(245,158,11,0.2); }
+  .sev-medium { background: rgba(6,182,212,0.12); color: var(--cyan); border: 1px solid rgba(6,182,212,0.2); }
+  .sev-low { background: rgba(34,197,94,0.12); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+
+  .reasoning-block { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .reasoning-label { font-family: var(--font-mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .reasoning-text { font-family: var(--font-mono); font-size: 12px; color: var(--text); line-height: 1.6; }
+
+  .actions-list { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .action-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    animation: slideIn 0.2s ease-out both;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .action-icon {
+    width: 28px; height: 28px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; flex-shrink: 0;
+  }
+  .action-type { font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
+  .action-target { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .action-params { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 4px; opacity: 0.7; }
+
+  .exec-result {
+    display: flex; align-items: center; gap: 6px;
+    font-family: var(--font-mono); font-size: 10px;
+    margin-top: 6px;
+  }
+  .exec-ok { color: var(--green); }
+  .exec-err { color: var(--red); }
+
+  /* ── JSON toggle ── */
+  .json-toggle-btn {
+    margin: 0 16px 12px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: all 0.12s;
+    text-align: left;
+  }
+  .json-toggle-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .json-block {
+    margin: 0 16px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.7;
+    white-space: pre;
+    overflow-x: auto;
+    color: var(--muted);
+    display: none;
+  }
+  .json-key { color: var(--accent); }
+  .json-str { color: var(--green); }
+  .json-num { color: var(--yellow); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo-mark">DA</div>
+  <div>
+    <div class="header-title">LLM DataOps Agent</div>
+    <div class="header-sub">Natural language → pipeline control</div>
+  </div>
+  <div class="status-pill">
+    <div class="pulse"></div>
+    mock mode active
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- LEFT: Input panel -->
+  <div class="left-panel">
+    <div class="panel-header">// system context</div>
+
+    <div class="system-state">
+      <div class="section-label">Live pipeline state</div>
+      <div class="state-grid" id="stateGrid"></div>
+    </div>
+
+    <div class="event-section">
+      <div class="section-label">Incoming event</div>
+      <textarea class="event-textarea" id="eventInput" placeholder="Describe what happened in plain English..."></textarea>
+    </div>
+
+    <div class="scenarios">
+      <div class="section-label" style="margin-bottom:8px;">Quick scenarios</div>
+      <div class="scenario-chips" id="scenarioChips"></div>
+    </div>
+
+    <div class="controls">
+      <select class="model-select" id="modelSelect">
+        <option value="claude-3-5-sonnet">claude-3-5-sonnet</option>
+        <option value="gpt-4o">gpt-4o</option>
+        <option value="llama-3-70b">llama-3-70b (mock)</option>
+        <option value="mistral-7b">mistral-7b (mock)</option>
+      </select>
+      <button class="run-btn" id="runBtn" onclick="runAgent()">▶ Run Agent</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Output panel -->
+  <div class="right-panel">
+    <div class="panel-header">// agent output</div>
+    <div class="output-area" id="outputArea">
+      <div class="placeholder" id="placeholder">
+        <div class="placeholder-icon">⬡</div>
+        <p>Select a scenario or describe an event.<br>The agent will reason over system state,<br>apply SOPs, and generate an action plan.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const SYSTEM_STATE = {
+  dag_failure: {
+    "Airflow: customer_etl": { status: "FAILED 03:00 UTC", badge: "fail" },
+    "Snowflake: orders_raw":  { status: "healthy", badge: "ok" },
+    "dbt: dim_customers":     { status: "refresh 6h ago", badge: "ok" },
+    "dbt: fct_revenue":       { status: "refresh 2h ago", badge: "ok" },
+  },
+  row_anomaly: {
+    "Airflow: ingest_orders":  { status: "SUCCESS", badge: "ok" },
+    "Snowflake: orders_raw":   { status: "+320% vs baseline", badge: "fail" },
+    "dbt: fct_revenue":        { status: "refresh 2h ago", badge: "ok" },
+    "dbt: dim_customers":      { status: "refresh 4h ago", badge: "ok" },
+  },
+  sla_breach: {
+    "Airflow: dbt_daily_run":  { status: "SUCCESS", badge: "ok" },
+    "dbt: dim_customers":      { status: "27h ago (SLA=24h)", badge: "warn" },
+    "Snowflake: customers_raw":{ status: "healthy", badge: "ok" },
+    "dbt: fct_revenue":        { status: "refresh 2h ago", badge: "ok" },
+  },
+  all_healthy: {
+    "Airflow: customer_etl":   { status: "SUCCESS 03:15 UTC", badge: "ok" },
+    "Snowflake: orders_raw":   { status: "row count normal", badge: "ok" },
+    "dbt: dim_customers":      { status: "refresh 2h ago", badge: "ok" },
+    "dbt: fct_revenue":        { status: "refresh 2h ago", badge: "ok" },
+  }
+};
+
+const SCENARIOS = [
+  { id: "dag_failure", label: "DAG failure", event: "The customer_etl DAG failed at 03:00 UTC and the downstream dashboard is stale." },
+  { id: "row_anomaly", label: "Row anomaly", event: "Row count spike in orders_raw — 3.2x normal volume detected by monitoring." },
+  { id: "sla_breach",  label: "SLA breach",  event: "dim_customers hasn't been refreshed and the customer dashboard is showing stale data." },
+  { id: "all_healthy", label: "All healthy", event: "Everything looks fine — just checking system status." },
+];
+
+const MOCK_RESPONSES = {
+  dag_failure: {
+    "claude-3-5-sonnet": {
+      reasoning: "customer_etl failed per system state. SOP #1 requires an immediate retry. Alerting #data-oncall in parallel as downstream dashboards are impacted.",
+      severity: "high",
+      actions: [
+        { action_type: "retry_dag",  target: "customer_etl",   parameters: { max_retries: 1 } },
+        { action_type: "send_alert", target: "#data-oncall",   parameters: { message: "customer_etl FAILED — auto-retrying. Dashboard impact confirmed." } },
+      ]
+    },
+    "gpt-4o": {
+      reasoning: "DAG failure detected. Initiating retry per SOP #1. Notifying on-call team due to downstream dashboard impact.",
+      severity: "high",
+      actions: [
+        { action_type: "retry_dag",  target: "customer_etl",   parameters: { max_retries: 1 } },
+        { action_type: "send_alert", target: "#data-oncall",   parameters: { message: "customer_etl failed at 03:00 UTC. Retry triggered." } },
+      ]
+    },
+    "llama-3-70b": {
+      reasoning: "customer_etl DAG failure. Per SOP, I will retry the DAG and also alert the on-call team about the issue.",
+      severity: "high",
+      actions: [
+        { action_type: "retry_dag",  target: "customer_etl",   parameters: {} },
+        { action_type: "send_alert", target: "#data-oncall",   parameters: { message: "customer_etl failed, retry in progress" } },
+      ]
+    },
+    "mistral-7b": {
+      reasoning: "DAG failure. Retry needed.",
+      severity: "medium",
+      actions: [
+        { action_type: "retry_dag",  target: "customer_etl",   parameters: {} },
+      ]
+    }
+  },
+  row_anomaly: {
+    "claude-3-5-sonnet": {
+      reasoning: "orders_raw shows +320% row count deviation, far exceeding the 200% SOP #2 threshold. Quarantining immediately to prevent corrupt data propagating to downstream models. Data quality team alerted.",
+      severity: "critical",
+      actions: [
+        { action_type: "quarantine_table", target: "orders_raw",      parameters: { reason: "row_count_anomaly_320pct" } },
+        { action_type: "send_alert",       target: "#data-quality",   parameters: { message: "orders_raw quarantined — row count +320% vs baseline. Immediate investigation required." } },
+      ]
+    },
+    "gpt-4o": {
+      reasoning: "Row count anomaly at 320% above baseline. SOP #2 mandates quarantine. Alerting data-quality channel.",
+      severity: "critical",
+      actions: [
+        { action_type: "quarantine_table", target: "orders_raw",     parameters: { reason: "anomaly" } },
+        { action_type: "send_alert",       target: "#data-quality",  parameters: { message: "orders_raw: anomalous row count, quarantined" } },
+      ]
+    },
+    "llama-3-70b": {
+      reasoning: "Severe row count anomaly detected. Quarantine the table as per SOP and alert the team.",
+      severity: "critical",
+      actions: [
+        { action_type: "quarantine_table", target: "orders_raw",    parameters: {} },
+        { action_type: "send_alert",       target: "#data-quality", parameters: { message: "Row anomaly in orders_raw" } },
+      ]
+    },
+    "mistral-7b": {
+      reasoning: "Row count spike. May need investigation.",
+      severity: "high",
+      actions: [
+        { action_type: "send_alert", target: "#data-quality", parameters: { message: "possible row anomaly in orders_raw" } },
+      ]
+    }
+  },
+  sla_breach: {
+    "claude-3-5-sonnet": {
+      reasoning: "dim_customers has not refreshed in 27h, breaching the 24h SLA defined in SOP #3. Triggering a non-full-refresh dbt run to restore freshness without reprocessing historical data.",
+      severity: "medium",
+      actions: [
+        { action_type: "run_dbt_model", target: "dim_customers", parameters: { full_refresh: false } },
+      ]
+    },
+    "gpt-4o": {
+      reasoning: "SLA breach detected on dim_customers (27h > 24h threshold). Triggering incremental dbt refresh per SOP #3.",
+      severity: "medium",
+      actions: [
+        { action_type: "run_dbt_model", target: "dim_customers", parameters: { full_refresh: false } },
+        { action_type: "send_alert",    target: "#data-oncall",  parameters: { message: "dim_customers SLA breached — refresh triggered" } },
+      ]
+    },
+    "llama-3-70b": {
+      reasoning: "dim_customers is past SLA. Running dbt model to refresh it.",
+      severity: "medium",
+      actions: [
+        { action_type: "run_dbt_model", target: "dim_customers", parameters: {} },
+      ]
+    },
+    "mistral-7b": {
+      reasoning: "dim_customers needs a refresh.",
+      severity: "low",
+      actions: [
+        { action_type: "run_dbt_model", target: "dim_customers", parameters: {} },
+      ]
+    }
+  },
+  all_healthy: {
+    "claude-3-5-sonnet": {
+      reasoning: "All pipelines are operating within normal parameters. DAG succeeded, table row counts are healthy, and all dbt models are within their SLA windows. No action required.",
+      severity: "low",
+      actions: [
+        { action_type: "no_action", target: "system", parameters: { note: "All systems nominal." } },
+      ]
+    },
+    "gpt-4o": {
+      reasoning: "System check complete. All services healthy. No intervention needed.",
+      severity: "low",
+      actions: [
+        { action_type: "no_action", target: "system", parameters: {} },
+      ]
+    },
+    "llama-3-70b": {
+      reasoning: "Everything looks good, no action needed.",
+      severity: "low",
+      actions: [
+        { action_type: "no_action", target: "system", parameters: {} },
+      ]
+    },
+    "mistral-7b": {
+      reasoning: "No issues found.",
+      severity: "low",
+      actions: [
+        { action_type: "no_action", target: "system", parameters: {} },
+      ]
+    }
+  }
+};
+
+const ACTION_ICONS = {
+  retry_dag:        { icon: "↺", color: "rgba(245,158,11,0.15)", tc: "#f59e0b" },
+  quarantine_table: { icon: "⛔", color: "rgba(239,68,68,0.15)", tc: "#ef4444" },
+  run_dbt_model:    { icon: "⚙", color: "rgba(124,92,252,0.15)", tc: "#7c5cfc" },
+  send_alert:       { icon: "⚑", color: "rgba(79,142,247,0.15)", tc: "#4f8ef7" },
+  run_query:        { icon: "⬢", color: "rgba(6,182,212,0.15)", tc: "#06b6d4" },
+  no_action:        { icon: "✓", color: "rgba(34,197,94,0.15)",  tc: "#22c55e" },
+};
+
+let currentScenario = null;
+
+function renderStateGrid(scenario) {
+  const state = SYSTEM_STATE[scenario] || SYSTEM_STATE.dag_failure;
+  const grid = document.getElementById("stateGrid");
+  grid.innerHTML = Object.entries(state).map(([name, v]) => `
+    <div class="state-row">
+      <span class="state-name">${name}</span>
+      <span class="state-badge badge-${v.badge}">${v.status}</span>
+    </div>
+  `).join("");
+}
+
+function renderScenarioChips() {
+  const container = document.getElementById("scenarioChips");
+  container.innerHTML = SCENARIOS.map(s => `
+    <button class="chip" id="chip-${s.id}" onclick="selectScenario('${s.id}')">${s.label}</button>
+  `).join("");
+}
+
+function selectScenario(id) {
+  currentScenario = id;
+  const s = SCENARIOS.find(x => x.id === id);
+  document.getElementById("eventInput").value = s.event;
+  document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+  document.getElementById("chip-" + id).classList.add("active");
+  renderStateGrid(id);
+}
+
+function getSeverityClass(sev) {
+  return "sev-" + (["critical","high","medium","low"].includes(sev) ? sev : "low");
+}
+
+function formatParams(params) {
+  const entries = Object.entries(params || {});
+  if (!entries.length) return "";
+  return entries.map(([k,v]) => `${k}: ${JSON.stringify(v)}`).join("  ·  ");
+}
+
+function syntaxHighlight(json) {
+  return JSON.stringify(json, null, 2)
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, (match) => {
+      if (/^"/.test(match)) {
+        if (/:$/.test(match)) return `<span class="json-key">${match}</span>`;
+        return `<span class="json-str">${match}</span>`;
+      }
+      return `<span class="json-num">${match}</span>`;
+    });
+}
+
+function runAgent() {
+  const event = document.getElementById("eventInput").value.trim();
+  const model = document.getElementById("modelSelect").value;
+  if (!event) return;
+
+  const scenario = currentScenario || "dag_failure";
+  const btn = document.getElementById("runBtn");
+  btn.disabled = true;
+  btn.textContent = "Running...";
+
+  const placeholder = document.getElementById("placeholder");
+  if (placeholder) placeholder.remove();
+
+  const area = document.getElementById("outputArea");
+  const thinkingEl = document.createElement("div");
+  thinkingEl.className = "thinking";
+  thinkingEl.innerHTML = `
+    <div class="dots"><span></span><span></span><span></span></div>
+    <span>${model} reasoning...</span>
+  `;
+  area.appendChild(thinkingEl);
+  area.scrollTop = area.scrollHeight;
+
+  const delay = 900 + Math.random() * 600;
+  setTimeout(() => {
+    thinkingEl.remove();
+
+    const modelsForScenario = MOCK_RESPONSES[scenario] || MOCK_RESPONSES.dag_failure;
+    const response = modelsForScenario[model] || modelsForScenario["claude-3-5-sonnet"];
+
+    const block = document.createElement("div");
+    block.className = "result-block";
+
+    const actionsHtml = response.actions.map((a, i) => {
+      const icon = ACTION_ICONS[a.action_type] || ACTION_ICONS.no_action;
+      const params = formatParams(a.parameters);
+      return `
+        <div class="action-item" style="animation-delay: ${i * 0.07}s">
+          <div class="action-icon" style="background:${icon.color}; color:${icon.tc}">${icon.icon}</div>
+          <div>
+            <div class="action-type" style="color:${icon.tc}">${a.action_type}</div>
+            <div class="action-target">→ ${a.target}</div>
+            ${params ? `<div class="action-params">${params}</div>` : ""}
+            <div class="exec-result exec-ok">✓ executed (mock)</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    const jsonId = "json-" + Date.now();
+
+    block.innerHTML = `
+      <div class="result-header">
+        <span class="result-model-tag">${model}</span>
+        <span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">mock run</span>
+        <span class="severity-tag ${getSeverityClass(response.severity)}">${response.severity.toUpperCase()}</span>
+      </div>
+      <div class="reasoning-block">
+        <div class="reasoning-label">Reasoning</div>
+        <div class="reasoning-text">${response.reasoning}</div>
+      </div>
+      <div class="actions-list">${actionsHtml}</div>
+      <button class="json-toggle-btn" onclick="toggleJson('${jsonId}')">{ } view raw JSON</button>
+      <div class="json-block" id="${jsonId}">${syntaxHighlight(response)}</div>
+    `;
+
+    area.appendChild(block);
+    area.scrollTop = area.scrollHeight;
+
+    btn.disabled = false;
+    btn.textContent = "▶ Run Agent";
+  }, delay);
+}
+
+function toggleJson(id) {
+  const el = document.getElementById(id);
+  el.style.display = el.style.display === "block" ? "none" : "block";
+}
+
+renderScenarioChips();
+renderStateGrid("dag_failure");
+selectScenario("dag_failure");
+</script>
+</body>
+</html>
