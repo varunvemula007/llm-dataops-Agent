@@ -181,9 +181,9 @@ This project adapts concepts from LLM-based automation research into a practical
 
 ## 👤 Author
 
-**Varun Vemula**  
+ Varun Vemula 
 Data Engineer | MS Information Science & Technology  
-[LinkedIn](https://linkedin.com/in/your-profile) · [GitHub](https://github.com/varunvemula007)
+[LinkedIn](www.linkedin.com/in/vemulavarun) · [GitHub](https://github.com/varunvemula007)
 
 ---
 
